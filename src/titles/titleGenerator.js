@@ -588,8 +588,22 @@ function generateTitle(vlogDate) {
     "as much as an atheist can",
     "families confusion",
     "best friend rice",
+    "time stands still",
+    "how lucky I am that I get to experience you",
+    "yes I am and I always will",
+    "be open to everything",
+    "all my memories are of you",
+    "woe is me",
+    "rage in small ways",
+    "ulterior motives",
+    "you a good guy",
+    "ad nauseum",
+    "life slows back down",
+    "flip your noodle",
+    "circling the same truth from opposite directions",
+    "guided by dread and the lack of dread",
+    "infinite ahead of you"
     
-
 ];
 
     
