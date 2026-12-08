@@ -602,7 +602,8 @@ function generateTitle(vlogDate) {
     "flip your noodle",
     "circling the same truth from opposite directions",
     "guided by dread and the lack of dread",
-    "infinite ahead of you"
+    "infinite ahead of you",
+    "little bit better this way"
     
 ];
 
