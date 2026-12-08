@@ -77,47 +77,52 @@ app.get("/events", (req, res) => {
 
 
 // -------------------------
-// Upload Endpoint
+// Upload Endpoints
 // -------------------------
+//
+// Flow (one file per request so a big batch can't kill one giant request):
+//   1. POST /upload/:jobId    (field "media", one file)  — repeat per clip
+//   2. POST /build/:jobId     — starts rendering, responds immediately
+//   3. GET  /status or /events — watch progress
+
+function getJobFolder(jobId){
+
+    // Only allow numeric job ids so the path can't escape the jobs folder
+    if(!/^\d+$/.test(String(jobId))){
+        return null;
+    }
+
+    return path.join(
+        __dirname,
+        "jobs",
+        String(jobId)
+    );
+
+}
+
 
 app.post(
-    "/upload",
-    upload.array("media"),
-    async (req,res)=>{
-
+    "/upload/:jobId",
+    upload.single("media"),
+    (req,res)=>{
 
     try {
 
-
-        console.log(
-            "📱 Files received:",
-            req.files.length
-        );
-
-
-        updateJob({
-
-            status:"uploading",
-
-            stage:
-            `Receiving ${req.files.length} videos`
-
-        });
-
-
-
-        const jobId =
-            Date.now();
-
-
-
         const jobFolder =
-            path.join(
-                __dirname,
-                "jobs",
-                String(jobId)
-            );
+            getJobFolder(req.params.jobId);
 
+        if(!jobFolder || !req.file){
+
+            if(req.file){
+                fs.rmSync(req.file.path,{ force:true });
+            }
+
+            return res.status(400).json({
+                success:false,
+                error:"Invalid job id or missing file"
+            });
+
+        }
 
 
         fs.mkdirSync(
@@ -128,95 +133,144 @@ app.post(
         );
 
 
-
-        for(const file of req.files){
-
-
-            fs.renameSync(
-                file.path,
-                path.join(
-                    jobFolder,
-                    file.originalname
-                )
-            );
+        fs.renameSync(
+            req.file.path,
+            path.join(
+                jobFolder,
+                path.basename(req.file.originalname)
+            )
+        );
 
 
-        }
-
+        const count =
+            fs.readdirSync(jobFolder).length;
 
 
         console.log(
-            "Job folder:",
-            jobFolder
+            `📱 Received ${req.file.originalname} (${count} so far)`
         );
-
 
 
         updateJob({
 
-            status:"processing",
+            status:"uploading",
 
-            stage:"Creating vlog..."
-
-        });
-
-
-
-        await generateVlog(
-            jobFolder,
-            jobId
-        );
-
-
-
-        updateJob({
-
-            status:"complete",
-
-            stage:"Vlog complete 🎉"
+            stage:`Received ${count} files`
 
         });
-
 
 
         res.json({
-
             success:true,
-
-            jobId
-
+            count
         });
-
-
 
     }
     catch(err){
 
-
         console.error(err);
 
-
-        updateJob({
-
-            status:"error",
-
-            stage:
-            err.message || "Something went wrong"
-
-        });
-
-
         res.status(500).json({
-
             success:false,
-
             error:err.message
-
         });
-
 
     }
 
+});
+
+
+let building = false;
+
+
+app.post(
+    "/build/:jobId",
+    (req,res)=>{
+
+    const jobId = req.params.jobId;
+
+    const jobFolder =
+        getJobFolder(jobId);
+
+
+    if(!jobFolder || !fs.existsSync(jobFolder)){
+
+        return res.status(400).json({
+            success:false,
+            error:"No uploaded files for this job"
+        });
+
+    }
+
+
+    if(building){
+
+        return res.status(409).json({
+            success:false,
+            error:"A vlog is already being built"
+        });
+
+    }
+
+
+    building = true;
+
+
+    updateJob({
+
+        status:"processing",
+
+        stage:"Creating vlog..."
+
+    });
+
+
+    // Respond right away — rendering can take many minutes, and holding
+    // the phone's request open that long is what was timing out.
+    res.json({
+        success:true,
+        jobId
+    });
+
+
+    generateVlog(jobFolder, jobId)
+        .then(()=>{
+
+            updateJob({
+
+                status:"complete",
+
+                stage:"Vlog complete 🎉"
+
+            });
+
+        })
+        .catch(err=>{
+
+            console.error(err);
+
+            updateJob({
+
+                status:"error",
+
+                stage:
+                err.message || "Something went wrong"
+
+            });
+
+        })
+        .finally(()=>{
+
+            building = false;
+
+        });
+
+});
+
+
+app.get("/status", (req,res)=>{
+
+    res.json(getJob());
 
 });
 
@@ -226,7 +280,7 @@ app.post(
 // Start Server
 // -------------------------
 
-app.listen(
+const server = app.listen(
     PORT,
     ()=>{
         console.log(
@@ -234,3 +288,9 @@ app.listen(
         );
     }
 );
+
+
+// Node closes any request after 5 minutes by default. A single large
+// 4K clip over Wi-Fi can take longer than that, so give uploads room.
+server.requestTimeout = 30 * 60 * 1000;
+server.headersTimeout = 60 * 1000;

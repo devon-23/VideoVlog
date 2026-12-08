@@ -76,7 +76,10 @@ export default function Upload(){
 
 
             const result =
-                await uploadVideos(videos);
+                await uploadVideos(
+                    videos,
+                    (done,total)=>setMessage(`Uploading ${done}/${total}...`)
+                );
 
 
             console.log(result);
@@ -84,7 +87,7 @@ export default function Upload(){
 
             setMessage(
                 result.success
-                    ? "Upload complete 🎉"
+                    ? "Upload complete 🎉 Building your vlog on the server..."
                     : `Upload failed 😭 ${result.error ?? ""}`
             );
 
