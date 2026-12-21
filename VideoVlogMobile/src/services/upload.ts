@@ -1,12 +1,24 @@
-import { File } from "expo-file-system";
+import { File, UploadType } from "expo-file-system";
 import { SERVER } from "../constants/config";
 
 
-// Read a response safely: an empty / non-JSON body (e.g. dropped
-// connection) becomes a readable error instead of "JSON Parse error".
-async function readJson(response:Response){
+// If no bytes move for this long, the connection is considered dead
+// and the clip is retried (instead of spinning forever).
+const STALL_TIMEOUT_MS = 45 * 1000;
 
-    const text = await response.text();
+// How long to wait for the server to answer the reachability check.
+const PING_TIMEOUT_MS = 5 * 1000;
+
+
+export type UploadProgress = {
+    index:number;        // which clip (0-based)
+    total:number;        // number of clips
+    bytesSent:number;    // bytes sent for the current clip
+    totalBytes:number;   // size of the current clip
+};
+
+
+function parseJson(text:string, status:number){
 
     try {
         return JSON.parse(text);
@@ -14,7 +26,7 @@ async function readJson(response:Response){
     catch {
         return {
             success:false,
-            error:`Server returned ${response.status}${text ? `: ${text.slice(0,200)}` : " (empty response)"}`
+            error:`Server returned ${status}${text ? `: ${text.slice(0,200)}` : " (empty response)"}`
         };
     }
 
@@ -36,40 +48,111 @@ function fileNameFor(video:any, index:number){
 }
 
 
-async function uploadOne(jobId:number, video:any, index:number){
+// Fail fast with a clear message if the phone can't reach the server
+// (wrong IP, laptop asleep, different Wi-Fi network, firewall...).
+async function checkServer(){
 
-    const formData = new FormData();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
 
-    formData.append(
-        "media",
-        new File(video.uri),
-        fileNameFor(video,index)
-    );
-
-    const response =
-        await fetch(
-            `${SERVER}/upload/${jobId}`,
-            {
-                method:"POST",
-                body:formData
-            }
+    try {
+        const response = await fetch(`${SERVER}/status`, { signal:controller.signal });
+        if(!response.ok){
+            throw new Error(`status ${response.status}`);
+        }
+    }
+    catch {
+        throw new Error(
+            `Can't reach the server at ${SERVER}. Is it running, and is the phone on the same Wi-Fi?`
         );
-
-    const result = await readJson(response);
-
-    if(!response.ok || !result.success){
-        throw new Error(result.error ?? `Upload failed (${response.status})`);
+    }
+    finally {
+        clearTimeout(timer);
     }
 
-    return result;
+}
+
+
+async function uploadOne(
+    jobId:number,
+    video:any,
+    index:number,
+    onBytes:(bytesSent:number,totalBytes:number)=>void
+){
+
+    const controller = new AbortController();
+    let stalled = false;
+    let watchdog:ReturnType<typeof setTimeout> | undefined;
+
+    const resetWatchdog = () => {
+        if(watchdog) clearTimeout(watchdog);
+        watchdog = setTimeout(() => {
+            stalled = true;
+            controller.abort();
+        }, STALL_TIMEOUT_MS);
+    };
+
+    resetWatchdog();
+
+    try {
+
+        // Native upload: streams the file straight from disk instead of
+        // building the multipart body in JS memory.
+        const result =
+            await new File(video.uri).upload(
+                `${SERVER}/upload/${jobId}`,
+                {
+                    uploadType:UploadType.MULTIPART,
+                    fieldName:"media",
+                    mimeType:video.mimeType ?? undefined,
+                    parameters:{ fileName:fileNameFor(video,index) },
+                    sessionType:"foreground",
+                    signal:controller.signal,
+                    onProgress:({ bytesSent, totalBytes }) => {
+                        resetWatchdog();
+                        onBytes(bytesSent,totalBytes);
+                    }
+                }
+            );
+
+        const body = parseJson(result.body, result.status);
+
+        if(result.status < 200 || result.status >= 300 || !body.success){
+            throw new Error(body.error ?? `Upload failed (${result.status})`);
+        }
+
+        return body;
+
+    }
+    catch(error){
+
+        if(stalled){
+            throw new Error(`Upload stalled (no progress for ${STALL_TIMEOUT_MS / 1000}s)`);
+        }
+
+        throw error;
+
+    }
+    finally {
+
+        if(watchdog) clearTimeout(watchdog);
+
+    }
 
 }
 
 
 export async function uploadVideos(
     videos:any[],
-    onProgress?:(done:number,total:number)=>void
+    onProgress?:(progress:UploadProgress)=>void
 ){
+
+    try {
+        await checkServer();
+    }
+    catch(error){
+        return { success:false, error:(error as Error).message };
+    }
 
     const jobId = Date.now();
 
@@ -82,7 +165,9 @@ export async function uploadVideos(
         for(let attempt = 1; attempt <= 3; attempt++){
 
             try {
-                await uploadOne(jobId, videos[i], i);
+                await uploadOne(jobId, videos[i], i, (bytesSent,totalBytes) =>
+                    onProgress?.({ index:i, total:videos.length, bytesSent, totalBytes })
+                );
                 lastError = undefined;
                 break;
             }
@@ -96,11 +181,9 @@ export async function uploadVideos(
         if(lastError){
             return {
                 success:false,
-                error:`Clip ${i + 1} of ${videos.length} failed: ${String(lastError)}`
+                error:`Clip ${i + 1} of ${videos.length} failed: ${(lastError as Error)?.message ?? String(lastError)}`
             };
         }
-
-        onProgress?.(i + 1, videos.length);
 
     }
 
@@ -112,6 +195,6 @@ export async function uploadVideos(
             { method:"POST" }
         );
 
-    return readJson(response);
+    return parseJson(await response.text(), response.status);
 
 }

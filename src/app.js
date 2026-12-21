@@ -137,7 +137,9 @@ app.post(
             req.file.path,
             path.join(
                 jobFolder,
-                path.basename(req.file.originalname)
+                path.basename(
+                    req.body?.fileName || req.file.originalname
+                )
             )
         );
 
@@ -147,7 +149,7 @@ app.post(
 
 
         console.log(
-            `📱 Received ${req.file.originalname} (${count} so far)`
+            `📱 Received ${req.body?.fileName || req.file.originalname} (${count} so far)`
         );
 
 

@@ -44,7 +44,19 @@ export default function Upload(){
 
                     allowsMultipleSelection:true,
 
-                    quality:1
+                    quality:1,
+
+                    // Hand over the original file instead of letting iOS
+                    // transcode HEVC -> H.264 first (that's slow, and the
+                    // server's ffmpeg handles HEVC fine).
+                    preferredAssetRepresentationMode:
+                        ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+
+                    videoExportPreset:
+                        ImagePicker.VideoExportPreset.Passthrough,
+
+                    // Faster path for clips that live in iCloud
+                    shouldDownloadFromNetwork:true
 
                 });
 
@@ -72,13 +84,21 @@ export default function Upload(){
         try {
 
             setUploading(true);
-            setMessage("Uploading...");
+            setMessage("Connecting to server...");
 
 
             const result =
                 await uploadVideos(
                     videos,
-                    (done,total)=>setMessage(`Uploading ${done}/${total}...`)
+                    ({ index, total, bytesSent, totalBytes })=>{
+                        const pct = totalBytes > 0
+                            ? Math.round(bytesSent / totalBytes * 100)
+                            : 0;
+                        const mb = (n:number) => (n / 1024 / 1024).toFixed(0);
+                        setMessage(
+                            `Uploading clip ${index + 1}/${total}: ${pct}% (${mb(bytesSent)}/${mb(totalBytes)} MB)`
+                        );
+                    }
                 );
 
 
