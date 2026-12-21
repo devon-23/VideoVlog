@@ -604,8 +604,14 @@ function generateTitle(vlogDate) {
     "guided by dread and the lack of dread",
     "infinite ahead of you",
     "little bit better this way",
-    "seldom surface"
-    
+    "seldom surface",
+    "somewhere on the one line",
+    "per aspera ad astra",
+    "schrodinger's telescope",
+    "we both know",
+    "time stands still",
+    "something if it weren't all so effortful",
+    "avant-garde"
 ];
 
     
