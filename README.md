@@ -7,7 +7,7 @@ Turns raw phone clips into a finished, uploaded YouTube vlog — record on your 
 - 📱 Takes video uploads from a companion mobile app (Expo/React Native)
 - 🎬 Stitches clips into a single timeline, ordered by the clips' real recording time
 - 🎵 Picks a random instrumental track and mixes it in
-- ✍️ Overlays a rotating quote (never repeats one until the pool is exhausted)
+- ✍️ Overlays a rotating quote matched to the length of the video (short clip, short quote), never repeating one
 - 🏷️ Generates a title, tagged with the day-of-year number
 - 🖤 Appends the same cinematic black ending screen to every vlog
 - ▶️ Uploads the finished video straight to your YouTube channel

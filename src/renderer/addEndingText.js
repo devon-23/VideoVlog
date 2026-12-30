@@ -13,6 +13,7 @@ function addEndingText(video, quote, output, startTime, endTime){
         const filter =
         `[0:v]drawtext=` +
         `text=${escapeDrawtext(quote)}:` +
+        `expansion=none:` +
         `fontfile='\\/System\\/Library\\/Fonts\\/Supplemental\\/DIN Alternate Bold.ttf':` +
         `fontsize=110:` +
         `fontcolor=white:` +

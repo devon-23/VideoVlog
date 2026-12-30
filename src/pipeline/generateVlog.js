@@ -12,6 +12,7 @@ const createDateText = require("../text/dateOverlay");
 const addText = require("../text/textRenderer");
 const addEndingText = require("../renderer/addEndingText");
 const getRandomQuote = require("../quotes/quoteSelector");
+const { QUOTE_START } = require("../quotes/quoteTiming");
 const generateTitle = require("../titles/titleGenerator");
 const writeManifest = require("../project/writeManifest");
 const getCreationDate = require("../timeline/getCreationDate");
@@ -105,8 +106,15 @@ async function generateVlog(jobFolder, jobId) {
     //const rawDate = await getCreationDate(media);
     const vlogDate = createDateText(rawDate);
 
-    // Pick quote
-    const quote = getRandomQuote();
+    const endingDuration =
+        timeline[timeline.length - 1].duration;
+
+    const endingStart = duration - endingDuration;
+
+    // Pick a quote whose length suits the length of the video
+    const quote = getRandomQuote(
+        endingStart - QUOTE_START
+    );
 
     console.log(
         "Today's quote:",
@@ -179,11 +187,6 @@ async function generateVlog(jobFolder, jobId) {
 
     console.log("DATE VALUE:", vlogDate);
     console.log("DATE TYPE:", typeof vlogDate);
-
-    const endingDuration =
-        timeline[timeline.length - 1].duration;
-
-    const endingStart = duration - endingDuration;
 
     // The final quote section is shown once, on the black ending screen
     // (via addEndingText below) — leave it out here so it doesn't also

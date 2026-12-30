@@ -5,7 +5,14 @@ const {
     markUsed
 } = require("../../history/historyManager.js");
 
-function getRandomQuote(){
+const {
+    fitsVideo,
+    getMisfit
+} = require("./quoteTiming");
+
+// availableSeconds = how long the video has for the quote, not counting
+// the date at the start or the black ending screen
+function getRandomQuote(availableSeconds){
     let available =
         quotes.filter(q => {
 
@@ -28,12 +35,34 @@ function getRandomQuote(){
         );
     }
 
+    let candidates =
+        available.filter(q =>
+            fitsVideo(q, availableSeconds)
+        );
+
+    // Nothing the right length left — use whatever comes closest
+    if(candidates.length === 0){
+
+        const smallestMisfit =
+            Math.min(
+                ...available.map(q =>
+                    getMisfit(q, availableSeconds)
+                )
+            );
+
+        candidates =
+            available.filter(q =>
+                getMisfit(q, availableSeconds) === smallestMisfit
+            );
+
+    }
+
     const quote =
-        available[
+        candidates[
             Math.floor(
                 Math.random()
                 *
-                available.length
+                candidates.length
             )
         ];
 

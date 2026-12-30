@@ -611,7 +611,15 @@ function generateTitle(vlogDate) {
     "we both know",
     "time stands still",
     "something if it weren't all so effortful",
-    "avant-garde"
+    "avant-garde",
+    "gritted teeth optimism",
+    "stays in motion",
+    "still bore its scars",
+    "no man is a failure who has friends",
+    "lasso the moon",
+    "chasing the horizon",
+    "the grief is immense",
+    "i've dreamt of this right now before"
 ];
 
     

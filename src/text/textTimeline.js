@@ -1,4 +1,5 @@
 const { getRandomPosition } = require("./textPosition");
+const { QUOTE_START, getReadingTime } = require("../quotes/quoteTiming");
 
 function buildTextTimeline(date, quoteSections, duration, endingStart) {
 
@@ -20,19 +21,31 @@ function buildTextTimeline(date, quoteSections, duration, endingStart) {
 });
 
 
-    const quoteStart = 3;
-
-    const endingTime = endingStart;
-
     const available =
-        endingTime - quoteStart;
+        endingStart - QUOTE_START;
 
 
-    const sectionDuration =
-        available / quoteSections.length;
+    // Longer sections get a bigger share of the time than short ones
+    const readingTimes =
+        quoteSections.map(getReadingTime);
+
+    const totalReadingTime =
+        readingTimes.reduce((sum, time) => sum + time, 0);
+
+
+    let start = QUOTE_START;
 
 
     quoteSections.forEach((section,index)=>{
+
+        const end =
+            index === quoteSections.length - 1
+
+                ? endingStart
+
+                : start +
+                    available *
+                    readingTimes[index] / totalReadingTime;
 
         timeline.push({
 
@@ -40,31 +53,15 @@ function buildTextTimeline(date, quoteSections, duration, endingStart) {
 
             type:"quote",
 
-            start:
-                Number(
-                    (
-                    quoteStart +
-                    index * sectionDuration
-                    )
-                    .toFixed(2)
-                ),
+            start: Number(start.toFixed(2)),
 
-            end:
-                index === quoteSections.length - 1
-
-                    ? endingTime
-
-                    : Number(
-                        (
-                        quoteStart +
-                        (index + 1) * sectionDuration
-                        )
-                        .toFixed(2)
-                    ),
+            end: Number(end.toFixed(2)),
 
             position: getRandomPosition()
 
         });
+
+        start = end;
 
     });
 

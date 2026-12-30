@@ -4,17 +4,15 @@ const path = require("path");
 const ffmpeg = require("fluent-ffmpeg");
 const getPosition = require("./textPosition");
 
-// Escape text for safe use inside a single-quoted drawtext text value
+// Escape text for use as an unquoted drawtext text value. ffmpeg unescapes
+// it twice (once for the filter graph, once for the filter's options), so
+// it has to be escaped twice. Use with expansion=none so "%" stays literal.
 function escapeDrawtext(text) {
     return String(text)
-        .replace(/[’‘]/g, "'")      // normalize any existing curly single quotes to straight, first
-        .replace(/[“”]/g, '"')      // normalize any existing curly double quotes to straight
-        .replace(/\\/g, "\\\\")     // backslash
-        .replace(/:/g, "\\:")       // colon (option separator)
-        .replace(/,/g, "\\,")       // comma
-        .replace(/\?/g, "\\?")      // question mark
-        .replace(/%/g, "\\%")       // percent (drawtext expansion char)
-        .replace(/'/g, "\u2019");   // swap the now-normalized straight apostrophe → curly, LAST
+        .replace(/[“”]/g, '"')          // curly double quotes → straight
+        .replace(/['‘]/g, "\u2019")     // straight apostrophe → curly (needs no escaping)
+        .replace(/[\\:]/g, "\\$&")      // filter options level
+        .replace(/[\\[\],;]/g, "\\$&"); // filter graph level
 }
 
 function addText(video, textTimeline, output) {
@@ -37,6 +35,7 @@ function addText(video, textTimeline, output) {
 
             const drawtext = [
                 `drawtext=text=${escapeDrawtext(item.text)}`,   // <-- no surrounding quotes
+                `expansion=none`,
                 `fontfile='/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf'`,
                 `fontsize=${fontsize}`,
                 `fontcolor=white`,
