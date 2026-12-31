@@ -176,10 +176,11 @@ function findHighlight(frames, duration){
 function findDaySecond(frames, duration){
 
     const starts = [1.5, 1.25, 1.75, 1, 2]
-        .filter(start => start + 1 <= duration);
+        .filter(start => start + 1 <= duration - ENDING_SECONDS);
 
+    // Very short vlog: take the last second before the black ending
     if(starts.length === 0)
-        return Math.max(0, duration - 1);
+        return Number(Math.max(0, duration - ENDING_SECONDS - 1).toFixed(2));
 
     return starts.find(start =>
         !hasCut(framesBetween(frames, start, 1))

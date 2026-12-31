@@ -621,7 +621,17 @@ function generateTitle(vlogDate) {
     "the grief is immense",
     "i've dreamt of this right now before",
     "all that i am",
-    "all that i ever was"
+    "all that i ever was",
+    "is it too much to ask",
+    "i can say it for you",
+    "triptych",
+    "does not heal",
+    "secret word",
+    "always knew they'd try",
+    "half as lonesome as the sound",
+    "whatever she wants",
+    "first impressions",
+    "nothin like a good feeling"
 ];
 
     

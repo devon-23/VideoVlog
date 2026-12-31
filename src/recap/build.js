@@ -13,6 +13,9 @@ const ENDING = path.join(__dirname, "../../assets/ending.mov");
 
 const CARD_SECONDS = 1.6;
 const SONG_OVERLAP = 2;
+// Allowed for per song: the overlap, plus silence trimmed off its ends
+const SONG_LOSS = 12;
+const TRIM_START = "silenceremove=start_periods=1:start_threshold=-45dB";
 const MUSIC_VOLUME = 0.35;
 
 const MONTHS = [
@@ -37,12 +40,39 @@ const clip = (vlog, start, seconds) =>
 const card = (text, fontsize = 110) =>
     ({ text: style(text), fontsize, seconds: CARD_SECONDS });
 
+// A stat is either one line ("text") or a page with a "title" and "lines"
+const statCard = stat => stat.lines
+    ? {
+        title: style(stat.title),
+        lines: stat.lines.map(line => line.toLowerCase()),
+        seconds: Math.min(8, 1.5 + stat.lines.length * 0.4)
+    }
+    : card(stat.text);
+
 const ending = (text, seconds) =>
     ({ file: ENDING, start: 0, seconds, text: style(text), fontsize: 110 });
 
 
 function plural(count, word){
     return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+
+function getLongestStreak(vlogs){
+
+    const DAY = 24 * 60 * 60 * 1000;
+    const days = [...new Set(vlogs.map(v => Date.parse(v.date)))].sort((a, b) => a - b);
+
+    let longest = 0;
+    let current = 0;
+
+    days.forEach((day, i) => {
+        current = day - days[i - 1] === DAY ? current + 1 : 1;
+        longest = Math.max(longest, current);
+    });
+
+    return longest;
+
 }
 
 
@@ -67,6 +97,7 @@ function getCountedStats(vlogs){
     return [
         plural(vlogs.length, "vlog"),
         `${plural(minutes, "minute")} of memories`,
+        `longest streak: ${plural(getLongestStreak(vlogs), "day")}`,
         // a tie has no single winner, so leave it out
         ...(busiest.length === 1
             ? [`most vlogs: ${MONTHS[busiest[0]]}`]
@@ -98,16 +129,17 @@ function planHighlights(plan, vlogs, endingSeconds){
             ...picks.map(v =>
                 clip(v, v.highlightStart, HIGHLIGHT_SECONDS)
             ),
-            ...stats.map(stat => card(stat.text))
+            ...stats.map(statCard)
         );
 
     });
 
     segments.push(
-        ...getCountedStats(vlogs).map(text => card(text)),
+        // "countOnly" holds vlogs that exist but have no video file here
+        ...getCountedStats([...vlogs, ...(plan.countOnly ?? [])]).map(text => card(text)),
         ...confirmed
             .filter(stat => !stat.month)
-            .map(stat => card(stat.text)),
+            .map(statCard),
         ending(`that was ${plan.year}`, endingSeconds)
     );
 
@@ -129,6 +161,40 @@ function planDays(plan, vlogs, endingSeconds){
         card(String(plan.year), 220),
         ...[...best.values()].map(v => clip(v, v.dayStart, 1)),
         ending(`that was ${plan.year}`, endingSeconds)
+    ];
+
+}
+
+
+function drawText(text, fontsize, x, y){
+
+    return `drawtext=text=${escapeDrawtext(text)}:` +
+        `expansion=none:fontfile='${FONT}':` +
+        `fontsize=${fontsize}:fontcolor=white:x=${x}:y=${y}`;
+
+}
+
+
+// Title on top, lines below, in two columns when there are a lot of them
+function drawPage({ title, lines }){
+
+    const columns = lines.length > 9 ? 2 : 1;
+    const rows = Math.ceil(lines.length / columns);
+    const fontsize = columns === 2 ? 40 : 56;
+    const rowHeight = Math.min(fontsize * 1.6, 760 / rows);
+    const top = Math.round((height - 200 - rows * rowHeight) / 2) + 190;
+
+    return [
+        drawText(title, 90, "(w-text_w)/2", top - 150),
+        ...lines.map((line, i) => drawText(
+            line,
+            fontsize,
+            columns === 2
+                ? (i < rows ? 160 : width / 2 + 60)
+                : "(w-text_w)/2",
+            // "ascent" lines rows up by baseline, not by tallest letter
+            `${Math.round(top + (i % rows) * rowHeight + fontsize)}-ascent`
+        ))
     ];
 
 }
@@ -162,12 +228,17 @@ async function renderSegment(segment, folder){
 
     if(segment.text){
         filters.push(
-            `drawtext=text=${escapeDrawtext(segment.text)}:` +
-            `expansion=none:fontfile='${FONT}':` +
-            `fontsize=${segment.fontsize}:fontcolor=white:` +
-            "x=(w-text_w)/2:y=(h-text_h)/2"
+            drawText(
+                segment.text,
+                segment.fontsize,
+                "(w-text_w)/2",
+                "(h-text_h)/2"
+            )
         );
     }
+
+    if(segment.lines)
+        filters.push(...drawPage(segment));
 
     const temp = `${output}.part.mp4`;
 
@@ -207,7 +278,7 @@ async function pickSongs(seconds, taken){
 
         covered += await getDuration(
             path.join(config.musicFolder, file)
-        ) - SONG_OVERLAP;
+        ) - SONG_LOSS;
 
         picked.push(file);
 
@@ -231,7 +302,9 @@ async function joinWithMusic(files, songs, seconds, output){
     );
 
     const filters = songs.map((_, i) =>
-        `[${i + 1}:a]aresample=44100,aformat=channel_layouts=stereo[s${i}]`
+        `[${i + 1}:a]aresample=44100,aformat=channel_layouts=stereo,` +
+        // reversed, so the same trim also takes silence off the end
+        `${TRIM_START},areverse,${TRIM_START},areverse[s${i}]`
     );
 
     let last = "s0";
@@ -315,7 +388,7 @@ async function build(outFolder){
         );
 
         const covered = lengths.reduce(
-            (sum, length) => sum + length - SONG_OVERLAP,
+            (sum, length) => sum + length - SONG_LOSS,
             0
         );
 
@@ -344,4 +417,4 @@ async function build(outFolder){
 }
 
 
-module.exports = { build, style, getCountedStats };
+module.exports = { build, renderSegment, statCard };
