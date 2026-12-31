@@ -41,6 +41,8 @@ build/
 output/
 jobs/
 uploads/
+recap/
+!src/recap/
 
 # ==========================
 # Generated media

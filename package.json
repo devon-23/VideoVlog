@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/app.js",
     "reauth": "node getToken.js",
+    "recap": "node src/recap/index.js",
     "mobile": "cd VideoVlogMobile && npx expo start",
     "dev": "concurrently --names \"SERVER,MOBILE\" --prefix name \"npm run start\" \"npm run mobile\""
   },

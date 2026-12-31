@@ -619,7 +619,9 @@ function generateTitle(vlogDate) {
     "lasso the moon",
     "chasing the horizon",
     "the grief is immense",
-    "i've dreamt of this right now before"
+    "i've dreamt of this right now before",
+    "all that i am",
+    "all that i ever was"
 ];
 
     

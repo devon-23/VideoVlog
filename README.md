@@ -133,6 +133,21 @@ npm run dev
 - [ ] AI-generated titles
 - [ ] Multiple export styles (e.g. vertical for Shorts/TikTok)
 
+## Year recap
+
+Makes two videos from a folder of finished vlogs: month-by-month highlights with stat cards, and one dated second from every day. It only makes files; nothing is uploaded.
+
+```
+npm run recap -- scan ~/Downloads/Takeout
+npm run recap -- build
+```
+
+`scan` writes `recap/2026/plan.json` (which clips are used, stats, music) and a contact sheet per month in `recap/2026/sheets`. Edit the plan, then `build` again; only changed clips are re-rendered. Stats you add need `"confirmed": true` before they appear:
+
+```json
+"stats": [{ "text": "4 concerts.", "confirmed": true, "month": null }]
+```
+
 ## Created by
 
 Devon
