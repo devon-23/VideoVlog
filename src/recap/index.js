@@ -3,7 +3,7 @@
 //   npm run recap -- scan <folder of vlogs>
 //   npm run recap -- build
 //
-// Options: --year 2026   --out <folder>
+// Options: --year 2026   --out <folder>   --only days (or highlights)
 
 const path = require("path");
 const { parseArgs } = require("util");
@@ -17,7 +17,8 @@ async function main(){
         allowPositionals: true,
         options: {
             year: { type: "string", default: "2026" },
-            out: { type: "string" }
+            out: { type: "string" },
+            only: { type: "string" }
         }
     });
 
@@ -32,7 +33,7 @@ async function main(){
         return scan(folder, outFolder, Number(values.year));
 
     if(command === "build")
-        return build(outFolder);
+        return build(outFolder, values.only);
 
     console.log(
         "Usage:\n" +

@@ -339,7 +339,8 @@ async function joinWithMusic(files, songs, seconds, output){
 }
 
 
-async function build(outFolder){
+// "only" builds just one of the recaps: "highlights" or "days"
+async function build(outFolder, only){
 
     const planFile = path.join(outFolder, "plan.json");
 
@@ -365,7 +366,13 @@ async function build(outFolder){
         days: planDays(plan, vlogs, endingSeconds)
     };
 
+    if(only && !recaps[only])
+        throw new Error(`Unknown recap "${only}". Use highlights or days`);
+
     for(const [name, segments] of Object.entries(recaps)){
+
+        if(only && name !== only)
+            continue;
 
         console.log(`🎬 ${name}: ${segments.length} pieces`);
 
